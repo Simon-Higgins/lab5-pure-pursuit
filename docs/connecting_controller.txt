@@ -1,0 +1,15 @@
+Sourcing overlays and underlays
+	source /opt/ros/jazzy/setup.bash
+	cd $HOME/f1tenth_ws
+	source install/setup.bash
+
+
+    or
+    source /opt/ros/jazzy/setup.bash && source ~/f1tenth_ws/install/setup.bash
+
+
+Launch the bringup
+	ros2 launch f1tenth_stack sick_bringup_launch.py
+
+Verify, car on a stand:
+    ros2 topic echo /teleop
