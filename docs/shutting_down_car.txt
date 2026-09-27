@@ -1,0 +1,27 @@
+Shutting down the car (do it in this order)
+
+1. Save the map first if SLAM is running (see map/MAPPING.md).
+
+2. Stop the ROS launches with Ctrl-C in each terminal.
+   SLAM first, then bringup. If the lidar driver was restarted by hand
+   it is separate from bringup, so stop it too:
+	pkill -f sick_generic_caller
+   Check nothing is left:
+	pgrep -af "bringup_launch|online_async|sick_generic_caller"
+
+3. Shut down the Jetson from software. NEVER just pull the battery,
+   it can corrupt the filesystem.
+	sudo shutdown now
+   SSH / VS Code drops. Wait ~20 s until the power LED is off and the fan stops.
+
+4. Car power switch off, then unplug the battery from the VESC and
+   the Jetson power lead. Don't leave LiPos connected, the VESC drains them.
+
+5. Joystick off: hold its power button.
+
+6. Make sure mouse is also turned off
+
+
+Next boot reminder: the lidar ethernet link doesn't always come up by itself.
+	sudo nmcli con up "Wired connection 1"
+	ip -4 -br addr show enP8p1s0      # want 192.168.0.2/24
