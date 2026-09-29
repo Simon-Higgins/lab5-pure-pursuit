@@ -23,27 +23,25 @@ can be calculated as:
 
 $$\gamma=\frac{2|y|}{L^2}$$
 
-In the [f1tenth_gym_ros](https://github.com/f1tenth/f1tenth_gym_ros/tree/dev-jazzy) simulator your node drives **two tracks**, and the autograder runs it on both. Set these in `config/sim.yaml` and your laptop run is the autograder's run:
+You can test out your node in the [f1tenth_gym_ros](https://github.com/f1tenth/f1tenth_gym_ros/tree/dev-jazzy) simulator on the **two tracks** that we will use in the autograder. To do so, you can set the map in `config/sim.yaml` accordingly:
 
 | Track | `map_path` | `sx`, `sy`, `stheta` | Graded run |
 | --- | --- | --- | --- |
 | Levine | `'maps/levine_blocked'` | `-12.0`, `0.0`, `0.0` (the stock start pose) | three laps in a row, counter-clockwise |
 | Spielberg | `'maps/Spielberg'` | `14.59`, `3.92`, `-2.877` | one lap, in the direction of its centerline |
 
-Both maps come with a centerline, so the simulator counts your laps (`/ego_racecar/lap_count`, and a `completed lap N, last lap X s` line in the bridge log). Those lap times are exactly what the autograder reports and what the leaderboard ranks: a lap runs from the finish line back to it, the stretch from the start pose to the line is a run-up, so every lap is a flying lap.
+Both maps come with a centerline. You can check your lap count and lap time using the `/ego_racecar/lap_count` topic and the `completed lap N, last lap X s` line in the bridge log respectively. These lap times are what we check with the autograder.
 
-**One launch file per track.** The autograder starts your code with the two launch files in `pure_pursuit/launch/`, and nothing else:
+**One launch file per track.** The autograder tests your code using the two launch files in the `pure_pursuit/launch/` folder:
 
 ```bash
 ros2 launch pure_pursuit levine_launch.py      # three laps of Levine (and the pose checks)
 ros2 launch pure_pursuit spielberg_launch.py   # one lap of Spielberg
 ```
 
-Each one is yours to edit: set `EXECUTABLE` to the node you wrote (`pure_pursuit_node.py` for Python, `pure_pursuit_node` for C++), give each track its own parameter values (lookahead, speeds), and start as many nodes as you like, in either language. Start your own nodes only: the autograder runs the simulator. As shipped, each file sets the string parameter `track` (`levine` or `spielberg`), which the skeleton node declares: load the matching waypoints. Without a track's launch file the autograder falls back to `ros2 run pure_pursuit <executable> --ros-args -p track:=<track>` with no parameter file, so tuned values must then be your node's defaults. Line F of your result tells you which way each run was started.
+You can edit these launch files for your specific setup; i.e: set `EXECUTABLE` to the node you wrote (`pure_pursuit_node.py` for Python, `pure_pursuit_node` for C++). For Spielberg the simulator ships a centerline and an optimised raceline, `maps/Spielberg_centerline.csv` and `maps/Spielberg_raceline.csv`: you may use either, reshape them, or make your own.
 
-For Spielberg the simulator ships a centerline and an optimised raceline, `maps/Spielberg_centerline.csv` and `maps/Spielberg_raceline.csv`: you may use either, reshape them, or make your own. Mind that the raceline uses the whole track, walls included.
-
-**Ship your waypoints with your package.** Put your CSV files in `pure_pursuit/waypoints/`; the skeleton's `CMakeLists.txt` installs that folder, and your node finds it with `get_package_share_directory('pure_pursuit')` (Python, `ament_index_python.packages`) or `ament_index_cpp::get_package_share_directory("pure_pursuit")` (C++). A path like `/home/you/sim_ws/...` only exists on your laptop: on the autograder your node would die at start-up.
+**Ship your waypoints with your package.** Put your CSV files in `pure_pursuit/waypoints/`; the skeleton's `CMakeLists.txt` installs that folder by default. To get the CSV file from your node, use  `get_package_share_directory('pure_pursuit')` (Python, `ament_index_python.packages`) or `ament_index_cpp::get_package_share_directory("pure_pursuit")` (C++) so you can fetch the installed files. A path like `/home/you/sim_ws/...` only exists on your machine, so when the autograder runs your node, it would die at start-up because the absolute path is not the same as the autograder's workspace.
 
 ## V. Logging Waypoints
 
@@ -67,11 +65,11 @@ To visualize the list of waypoints you have, and to visualize the current waypoi
 gh student accept RoboRacer-Class ese-6150 lab-5-pure-pursuit
 ```
 
-Whoever runs it first creates the team's shared repository, `ese-6150-lab-5-pure-pursuit-group-<n>`; everyone else gets `Repository already exists` and the same URL. All of you push to that one repository, so **pull before you push**. One submission is the whole team's submission, and every member gets the same grade.
+Whoever runs it first creates the team's shared repository, `ese-6150-lab-5-pure-pursuit-group-<n>`; everyone else gets `Repository already exists` and the same URL. All of you push to that one repository, so **pull before you push**. Each submission counts as the whole team's submission, and every member gets the same grade.
 
 - **Deliverable 1**: Submit the map files in the `map` folder (`levine_2nd.pgm` and `levine_2nd.yaml`) that you've made using `slam_toolbox`.
 - **Deliverable 2**: Commit your `pure_pursuit` package to your team's repository, waypoints included. Your commited code should run smoothly in simulation: three laps of Levine in a row and one lap of Spielberg, without touching a wall. The autograder watches both runs, and the leaderboard keeps your team's fastest lap on each track.
-- **Deliverable 3**: Submit links to two videos in **`SUBMISSION.md`** (YouTube unlisted, or Google Drive shared as **"Anyone with the link can view"**): your pure pursuit in the simulator with your waypoints visualized, and the real car following waypoints in Levine hallway with the particle filter running, including a screen recording of rviz. You may use different parameters (i.e a separate launch file) for the on-car deployment.
+- **Deliverable 3**: Submit links to two videos in **`SUBMISSION.md`** (YouTube unlisted, or Google Drive shared as **"Anyone with the link can view"**): your pure pursuit in the simulator with your waypoints visualized, and the real car following waypoints in Levine hallway with the particle filter running, including a screen recording of foxglove/rviz. You may use different parameters (i.e a separate launch file) for the on-car deployment.
 
 ### Submitting
 
@@ -91,16 +89,18 @@ git tag -f submission
 git push --force origin submission
 ```
 
-The best scored `submission` push is counted as your team's final submission, and its grade is every member's grade for the lab. The two leaderboards are independent: each keeps your team's fastest clean lap on its track, and each track has its own launch file, so one submission carries a tuning for Levine and another for Spielberg. You will only have a SLAM map once you have been on the car; submit without it as often as you like, the leaderboards do not ask for it.
+The best scored `submission` push is counted as your team's final submission, and its grade is every member's grade for the lab. The two leaderboards are independent: each keeps your team's fastest clean lap on its track, and each track has its own launch file, so one submission carries a tuning for Levine and another for Spielberg. You will only need a SLAM map when you deploy on the car; submit without it as often as you need, this is not used for the leaderboard.
 
-**The autograder finds your work by name.** Package `pure_pursuit`, launch files `levine_launch.py` and `spielberg_launch.py` (or, without them, an executable it can start with `ros2 run pure_pursuit <executable>`, the skeleton's `pure_pursuit_node`, reading the `track` parameter), taking its pose from `/ego_racecar/odom` and publishing `AckermannDriveStamped` on `/drive`. Otherwise, the autograder will not be able to grade your work and your submission may get the wrong grade.
+**The autograder finds your work by name.** Package `pure_pursuit`, launch files `levine_launch.py` and `spielberg_launch.py`, subscribing to the pose from `/ego_racecar/odom` and publishing `AckermannDriveStamped` on `/drive`. Otherwise, the autograder will not be able to grade your work and your submission may get the wrong grade.
+
+**Only the topics the lab needs.** Your nodes may read the simulator's localization (`/ego_racecar/odom`, `/tf`), `/scan` and `/initialpose`, and publish on `/drive`. The autograder watches the ROS graph while your code runs: a node that reads the lap counter or the collision flag, or publishes on a topic the simulator or the autograder listens to (`/initialpose`, which teleports the car, `/ego_racecar/odom`, the lap counter, ...) gets a 0.
 
 ## VIII: Grading Rubric
 - Compilation: **10** Points (autograded)
-- Running slam_toolbox and producing a map: **10** Points (autograded: `levine_2nd.yaml` and `levine_2nd.pgm` are in the repo and are a valid occupancy map; the TAs look at the map itself)
+- Running slam_toolbox and producing a map: **10** Points (autograded: `levine_2nd.yaml` and `levine_2nd.pgm` are in the repo and are a valid occupancy map; the TAs will check the map)
 - Running particle_filter: **10** Points (TA-graded from the real-car video)
 - Implementing pure pursuit: **50** Points
-  - **20** Points (autograded without the simulator: your node is given the pose of a car standing to the left and to the right of your path, turned to the left and to the right, and half way round a corner, and must steer the right way each time — whatever your path and lookahead)
+  - **20** Points (autograded: your node is given a few fixed poses and is checked that it steers the right way each time regardless of your path and lookahead)
   - **20** Points (autograded in simulation: three counter-clockwise laps of `levine_blocked` in a row without touching a wall; a run that ends early earns partial credit for the fraction covered; the fastest of the three laps goes to the leaderboard)
   - **10** Points (autograded in simulation: one lap of `Spielberg` without touching a wall, with partial credit; the lap time goes to the Spielberg leaderboard)
 - 2x Videos (TA-graded from the links in `SUBMISSION.md`):
