@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+import rclpy
+from rclpy.node import Node
+import numpy as np
+import csv
+from nav_msgs.msg import Odometry
+import os
+from ament_index_python.packages import get_package_share_directory
+
+class WaypointFinder(Node):
+    def __init__(self):
+        super().__init__('waypoint_finder_node')
+        self.get_logger().info("GOT ODOM")
+
+        csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
+        self.file = open(csv_path,'w')
+        self.file.write("x,y,speed\n")
+        self.subscription = self.create_subscription(Odometry,'/ego_racecar/odom', self.save_waypoint, 10)
+
+    def save_waypoint(self, msg):
+
+        
+
+        x = msg.pose.pose.position.x
+       
+        y = msg.pose.pose.position.y
+        
+
+        speed = msg.twist.twist.linear.x
+
+        if abs(speed) < 0.1:
+            return
+
+        self.get_logger().info(f"x = {x}, y = {y}, speed = {speed}")
+
+        self.file.write(f"{x},{y},{speed}\n")
+        self.file.flush()  # Ensure data is written to the file immediately
+    
+def main(args = None):
+    rclpy.init(args=args)
+    waypoint_finder= WaypointFinder()
+    waypoint_finder.get_logger().info('Waypoint Finder Started')
+    try:
+        rclpy.spin(waypoint_finder)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        waypoint_finder.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()
