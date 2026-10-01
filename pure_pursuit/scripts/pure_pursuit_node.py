@@ -7,6 +7,9 @@ from sensor_msgs.msg import LaserScan
 from ackermann_msgs.msg import AckermannDriveStamped, AckermannDrive
 import os
 from nav_msgs.msg import Odometry
+from ament_index_python.packages import get_package_share_directory
+
+
 
 class PurePursuit(Node):
     """ 
@@ -21,16 +24,18 @@ class PurePursuit(Node):
         self.track = self.get_parameter('track').value
         self.L = 1.0  # lookahead distance in meters, you can tune this parameter
         self.wheelbase = 0.257  # wheelbase of the car in meters, you can tune this parameter
+
+        package_dir = get_package_share_directory('pure_pursuit')
         
         #Path to the csv, we may need to adjust this path based on where the file is located
         if self.track == 'levine':
-            self.csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
+            self.csv_path = os.path.join(package_dir,'waypoints','levine.csv')
+
         elif self.track == 'spielberg':
-            self.csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/spielberg.csv')
+            self.csv_path = os.path.join(package_dir,'waypoints','spielberg.csv')
         
         #Open the csv file and load the data into a numpy array
-        self.file = open(self.csv_path,'r')
-        self.file_data = np.loadtxt(self.file,delimiter=",",skiprows=1)
+        self.file_data = np.loadtxt(self.csv_path,delimiter=",",skiprows=1)
         
         #Subscribe to Odometry to get the current position of the car, we will need to change this to the correct topic for the actual car
         self.pose = self.create_subscription(Odometry,'/ego_racecar/odom', self.pose_callback, 10)
