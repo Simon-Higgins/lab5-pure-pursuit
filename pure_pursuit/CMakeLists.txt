@@ -16,10 +16,11 @@ find_package(tf2_ros REQUIRED)
 # Install Python package
 ament_python_install_package(${PROJECT_NAME})
 
-# Install Python executable
+# Install Python executables
 install(PROGRAMS
   scripts/pure_pursuit_node.py
-  scripts/waypoint_finder_node.py
+  scripts/levine_finder_node.py
+  scripts/spielberg_finder_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

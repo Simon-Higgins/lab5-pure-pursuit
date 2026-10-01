@@ -7,19 +7,17 @@ from nav_msgs.msg import Odometry
 import os
 from ament_index_python.packages import get_package_share_directory
 
-class WaypointFinder(Node):
+class SpielbergFinder(Node):
     def __init__(self):
-        super().__init__('waypoint_finder_node')
+        super().__init__('spielberg_finder_node')
         self.get_logger().info("GOT ODOM")
 
-        csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
+        csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/spielberg.csv')
         self.file = open(csv_path,'w')
         self.file.write("x,y,speed\n")
         self.subscription = self.create_subscription(Odometry,'/ego_racecar/odom', self.save_waypoint, 10)
 
     def save_waypoint(self, msg):
-
-        
 
         x = msg.pose.pose.position.x
        
@@ -38,8 +36,8 @@ class WaypointFinder(Node):
     
 def main(args = None):
     rclpy.init(args=args)
-    waypoint_finder= WaypointFinder()
-    waypoint_finder.get_logger().info('Waypoint Finder Started')
+    waypoint_finder= SpielbergFinder()
+    waypoint_finder.get_logger().info('Spielberg Finder Started')
     try:
         rclpy.spin(waypoint_finder)
     except KeyboardInterrupt:

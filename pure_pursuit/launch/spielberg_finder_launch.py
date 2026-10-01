@@ -1,6 +1,6 @@
-"""This is the launch file used by the Waypoint Finder:
+"""This is the launch file used by the Spielberg Finder:
 
-    ros2 launch pure_pursuit waypoint_finder_launch.py
+    ros2 launch pure_pursuit spielberg_finder_launch.py
 
 """
 from launch import LaunchDescription
