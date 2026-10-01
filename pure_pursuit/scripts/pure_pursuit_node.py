@@ -17,11 +17,16 @@ class PurePursuit(Node):
         #Initialize
         super().__init__('pure_pursuit_node')
 
+        self.declare_parameter('track', 'levine')
+        self.track = self.get_parameter('track').value
         self.L = 1.0  # lookahead distance in meters, you can tune this parameter
         self.wheelbase = 0.257  # wheelbase of the car in meters, you can tune this parameter
         
         #Path to the csv, we may need to adjust this path based on where the file is located
-        self.csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
+        if self.track == 'levine':
+            self.csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
+        elif self.track == 'spielberg':
+            self.csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/spielberg.csv')
         
         #Open the csv file and load the data into a numpy array
         self.file = open(self.csv_path,'r')

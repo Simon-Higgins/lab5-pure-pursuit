@@ -1,4 +1,4 @@
-"""This is the launch file used by the Waypoint Finder:
+"""This is the launch file used by the Levine Waypoint Finder:
 
     ros2 launch pure_pursuit levine_finder_launch.py
 
@@ -12,6 +12,6 @@ def generate_launch_description():
         Node(
             package='pure_pursuit',
             name='levine',
-            executable='levine_finder_node.py'
+            executable='levine_finder_node.py',
         )
     ])
