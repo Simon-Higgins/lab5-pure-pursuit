@@ -1,6 +1,6 @@
-"""This is the launch file used by the Levine Waypoint Finder:
+"""Launch file runs on spielberg map:
 
-    ros2 launch pure_pursuit levine_finder_launch.py
+    ros2 launch pure_pursuit spielberg_launch.py
 
 """
 from launch import LaunchDescription
@@ -13,6 +13,10 @@ def generate_launch_description():
             package='pure_pursuit',
             name='spielberg',
             executable='pure_pursuit_node.py',
-            parameters=[{'track': 'spielberg'}]
+            # spielberg.csv: the sim centerline moved 40% toward the sim raceline, with a speed per point
+            # from its curvature.
+            # Older paths kept in waypoints/: spielberg_centerline.csv, spielberg_recorded_simon.csv
+            parameters=[{'track': 'spielberg', 'use_csv_speed': True, 'speed_scale': 0.85,
+                         'lookahead': 1.0, 'lookahead_gain': 0.25}]
         )
     ])

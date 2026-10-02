@@ -5,16 +5,20 @@ import numpy as np
 import csv
 from nav_msgs.msg import Odometry
 import os
+import time
 from ament_index_python.packages import get_package_share_directory
 
 class LevineFinder(Node):
     def __init__(self):
         super().__init__('levine_finder_node')
-        self.get_logger().info("GOT ODOM")
 
-        csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/levine.csv')
-        self.file = open(csv_path,'w')
+        # Record to a NEW file in the home folder, never over the waypoints the
+        # package ships. Copy it into pure_pursuit/waypoints/ by hand once it is good.
+        default = time.strftime(f'~/levine_waypoints_%Y%m%d_%H%M%S.csv')
+        csv_path = os.path.expanduser(self.declare_parameter('output', default).value)
+        self.file = open(csv_path, 'x')   # 'x' refuses to overwrite an existing file
         self.file.write("x,y,speed\n")
+        self.get_logger().info(f'Recording waypoints to {csv_path}')
         self.subscription = self.create_subscription(Odometry,'/ego_racecar/odom', self.save_waypoint, 10)
 
     def save_waypoint(self, msg):

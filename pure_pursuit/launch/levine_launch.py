@@ -1,6 +1,6 @@
-"""This is the launch file used by the Levine Waypoint Finder:
+"""Launch file runs on levine map:
 
-    ros2 launch pure_pursuit levine_finder_launch.py
+    ros2 launch pure_pursuit levine_launch.py
 
 """
 from launch import LaunchDescription
@@ -13,6 +13,8 @@ def generate_launch_description():
             package='pure_pursuit',
             name='levine',
             executable='pure_pursuit_node.py',
-            parameters=[{'track': 'levine'}]
+            # tuned in sim: 8 m/s straights, 3 m/s once steering passes 0.05 rad (9+ m/s hit the SE corner)
+            parameters=[{'track': 'levine', 'speed': 8.0, 'corner_speed': 3.0,
+                         'lookahead': 2.0, 'slow_angle': 0.05}]
         )
     ])
