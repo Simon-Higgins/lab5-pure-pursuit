@@ -88,13 +88,13 @@ class PurePursuit(Node):
         msg.drive.speed = float(speed)
         self.drive_pub.publish(msg)
 
-    def pose_callback(self, msg):
+    def pose_callback(self, pose_msg):
         
         #Car X Position
-        x = msg.pose.pose.position.x
+        x = pose_msg.pose.pose.position.x
     
         #Car Y Position
-        y = msg.pose.pose.position.y      
+        y = pose_msg.pose.pose.position.y      
 
         #All of the x,y waypoints in our csv file
         waypoints = self.waypoints
@@ -121,8 +121,16 @@ class PurePursuit(Node):
         nearest_L_index = ahead[local_l_index]
         nearest_L_point = waypoints[nearest_L_index]
 
-        #This is the angle our car is currently facing, we will need it to rotate our coordinate frame into the standard reference frame
-        yaw = msg.pose.pose.orientation
+        #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
+        quaternion = np.array([pose_msg.pose.pose.orientation.x, 
+                            pose_msg.pose.pose.orientation.y, 
+                            pose_msg.pose.pose.orientation.z, 
+                            pose_msg.pose.pose.orientation.w])
+        
+                #This is the angle our car is currently facing, we will need it to rotate our coordinate frame into the standard reference frame
+        yaw = np.arctan2(2 * (quaternion[3] * quaternion[2] + quaternion[0] * quaternion[1]),
+                            1 - 2 * (quaternion[1]**2 + quaternion[2]**2))
+
         #Rotation matrix to rotate our coordinate frame into the standard reference frame
         rotation_matrix = np.array([
         [np.cos(-yaw), -np.sin(-yaw)],

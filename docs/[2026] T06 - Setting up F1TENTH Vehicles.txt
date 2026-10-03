@@ -1,0 +1,439 @@
+Getting to know the car
+
+Lipo Batteries
+Capacity: how much power a battery holds.
+C-rating: how fast the battery can safely discharge. Measures the burst current the lipo is capable of: C*Capacity. For example our battery can have a burst current of 50C*5Ah=250 A.
+Cell count: voltage per cell is 3.0-4.2 V (empty-full). Storage/nominal charge per cell is 3.7V.
+
+Zeee Lipo Battery & LiPo Fireproof Explosion-Proof Safety Bag
+
+Lipo Charger
+Battery Type: Should automatically detect, but always use lipo.
+Lipo Charge mode:         Never use fast mode, it’ll cause unbalanced cell voltages. Always use balance mode when you’re charging to full, and use storage mode when you’re storing the battery.
+
+Battery safety
+DO NOT over discharge! Use the low voltage buzzer at all times when you’re using the battery.
+DO NOT overcharge! Unplug the battery as soon as it is fully charged. 
+Keep the battery inside the LiPo Safety bag to protect the battery from getting damaged 
+Avoid hard impact to the battery, we use soft cell lipos.
+
+Battery Charging Misuse
+
+
+Roboracer New Design
+
+Components of the car: Traxxas Chassis
+differential
+clutch
+Link To Traxxas Chassis
+At full battery:
+
+Max Speed: 
+40 mph
+64 km/h
+
+
+Components of the car: NVIDIA Jetson Orin Nano Super
+ROS2 Jazzy
+Ubuntu 24.04
+256 Go NVMe SSD
+8GB Memory 
+Link To NVIDIA Jetson Orin Nano Super
+Computing unit onboard.
+Runs ubuntu, has a gpu
+
+Components of the car: VESC
+Electronic Speed Controller
+
+Handles signals to the brushless dc motor
+
+Handles signals to the servos for turning
+
+VESC 6 MkVI
+Electronic speed controller. 
+Handles signals to the brushless dc motor
+And signals the servo for turning
+
+Components of the car: 2D Sick LiDAR
+Device that send laser beams which reflect off surrounding objects and return to the sensor
+
+Detect obstacles, Allow to create 2D Map and to do Localization and navigation, etc
+SICK TIM 571
+Electronic speed controller. 
+Handles signals to the brushless dc motor
+And signals the servo for turning
+
+Components of the car: Power Board
+Link to F1 Tenth Power board
+
+Components of the car: Power Board
+Power switch
+Power Selector Switch
+Power Jack
+
+Components of the car: Power Board 
+Battery Connector
+
+Components of the car: Battery Connection
+Connect battery to battery connector using Balance Plug 
+Connect powers the VESC
+
+Components of the car: Jack Connection
+
+Powering the car on
+The power board can use two power sources:
+Using the battery. Plug the battery into the connector (with correct polarity). Make sure the power selector switch is at the battery position, then switch the power on.
+Using the provided power supply. Plug the power supply into the wall and the jack on the power board. Make sure the power selector switch is at the power supply position, then switch the power on. The power board ONLY SUPPORTS 9-16V. Do NOT use any other power supply except for the one provided.
+Turn off everything before you switch the power source.
+The VESC will not be powered on if only using the provided power supply. You can still power the vesc alone with the battery by unplugging the connector from the battery to the power board.
+
+Disclaimer: On/off and Power-Jack/battery switches are reversed
+Power jack
+Off
+Power jack
+On
+Battery
+On
+Battery
+Off
+
+Setting up your vehicles
+
+Login
+
+Username: nvidia
+Password: nvidia
+
+Recommended you change these and write it down
+
+Install a Browser
+
+Install firefox using
+sudo apt-get update && sudo snap install firefox
+
+If you can’t download Chromium/Firefox
+Download another browser that doesn’t use snap:
+E.g: epiphany: sudo apt install epiphany-browser
+You can modify /etc/selinux/config (No more security policy):
+SELINUX=disabled
+SELINUXTYPE=default
+SETLOCALDEFS=0
+
+
+
+If you can’t load/use Firefox/Chromium
+snap download snapd --revision=24724
+sudo snap ack snapd_24724.assert
+sudo snap install snapd_24724.snap
+sudo sudo snap refresh --hold snapd
+
+Link to NVIDIA Forum
+
+The Jetson is Not a Regular Desktop!
+You may instinctively want to install an IDE
+DONT
+Especially not <your_AI_IDE>
+The jetson is powerful but still an edge computer
+You want to spare as much of the CPU as possible
+This will be crucial for later labs and especially Race 3!
+Stick to using Vim/EMacs or gedit
+Any edits you do on the jetson should be small and contained.
+
+Install ROS 2 - deb packages
+Follow the instructions on https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html
+Skip warning
+
+Installing rosdep
+Follow https://docs.ros.org/en/jazzy/Installation/Alternatives/Ubuntu-Development-Setup.html#install-dependencies-using-rosdep 
+
+Setup the udev Rules
+Follow https://f1tenth.readthedocs.io/en/main/getting_started/firmware/drive_workspace.html#udev-rules-setup to setup udev rules for the vesc 
+
+Setup the udev Rules
+Create the rule file:
+sudo nano /etc/udev/rules.d/99-vesc.rules
+Paste as one line:
+KERNEL=="ttyACM[0-9]*", ACTION=="add", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0666", GROUP="dialout", SYMLINK+="sensors/vesc"
+Activate:  
+		sudo udevadm control --reload-rules
+sudo udevadm trigger --action=add /sys/class/tty/ttyACM0
+sudo usermod -aG dialout $USER
+4. Verify: 
+ls -l /dev/sensors/
+Expect vesc -> ../ttyACM0
+
+Set up the F1TENTH stack
+Create a ROS workspace:
+cd $HOME && mkdir -p f1tenth_ws/src
+
+Clone the F1TENTH stack repo from jazzy devel branch:
+	cd f1tenth_ws/src
+git clone --branch jazzy-devel https://github.com/f1tenth/f1tenth_system.git
+
+Update the git submodules
+	cd f1tenth_system
+	git submodule update --init --recursive --remote
+
+Set up the F1TENTH stack
+4. Install dependencies with rosdep
+	cd $HOME/f1tenth_ws
+	rosdep update --include-eol --rosdistro=jazzy
+	rosdep install --include-eol --from-paths src -i -y --rosdistro=jazzy
+
+5. Build the workspace
+	colcon build
+
+Note: If you get a CMake error and asio_cmake_module missing after using colcon build around the vesc_driver package, do this command:
+sudo apt install ros-jazzy-asio-cmake-module
+Then You should be able to build the workspace using colcon build
+ 
+
+Set up the SICK LiDAR
+1. Install SICK LiDAR dependencies:
+	sudo apt-get install ros-jazzy-sick-scan-xd
+
+2. Get your SICK Lidar IP
+Using an external Windows Computer : Install SICK SOPAS ET and follow the instructions in the SICK official documentation. You can get the IP address by plugging the SICK LiDAR Ethernet cable into a Windows machine and using the SICK SOPAS ET application to discover the device IP
+
+Using a Linux Computer : You can scan the network for the lidar IP address using the following command:
+nmap -sn
+Note: You need to install nmap using: sudo apt install nmap
+
+Set up the SICK LiDAR
+3. Give your Ethernet interface an IP on the same subnet as your LiDAR.
+Go to Settings => Network => Wired => ⚙ => IPv4
+Set IPv4 Method to Manual
+Under addresses, add one address:
+Address	       X.X.X.2 
+Netmask		255.255.0.0 Gateway		(leave empty)
+
+Note: Your LiDAR and Jetson must be on the same subnet but use different IP addresses.
+Example: if you LiDAR has IP 192.168.0.1, then your Ethernet internet interface should be set to 192.168.0.2
+
+Set up the SICK LiDAR (But through command line)
+3. Give your Ethernet interface an IP on the same subnet as your LiDAR.
+Run the following commands on the terminal
+Ifconfig (To check your ethernet interface)(Should be eno1)
+sudo ifconfig eno1 192.168.0.2 
+ Note1: Your LiDAR and Jetson must be on the same subnet but use different IP addresses.
+ Note2: If the above method works for you guys paste the second command in your ~/.bashrc to make it persistent
+Example: if you LiDAR has IP 192.168.0.1, then your Ethernet internet interface should be set to 192.168.0.2
+
+Set up the SICK LiDAR
+4. Update the sick_tim_5xx.launch file 
+Go to /home/nvidia/f1tenth_ws/src/f1tenth_system/f1tenth_stack/launch/
+Open the sick_tim_5xx.launch file 
+Go to line 22 and modify <arg name="hostname" default="X.X.X.X"/> with your LiDAR IP address
+
+Set up the SICK LiDAR
+5. Update the sick_bringup_launch.py file 
+Go to /home/nvidia/f1tenth_ws/src/f1tenth_system/f1tenth_stack/launch/
+
+Open the sick_bringup_launch.py file 
+
+Go to line 114 and modify arguments=["/path/to/your/file/sick_tim_5xx.launch/"] with the correct path your launch file
+
+
+LiDAR configuration (Hokuyo 30LX)
+If you have a 30LX (USB LiDAR), comment out the ip_address line and uncomment the serial_port line.
+Parameter file is located at:
+$HOME/f1tenth_ws/src/f1tenth_system/f1tenth_stack/config/sensors.yaml
+
+Choosing A ROS_DOMAIN_ID
+To prevent cross talk from other car’s ROS topics, set a unique ROS_DOMAIN_ID for your car before you run anything (You need to export ROS_DOMAIN_ID every time you run something). https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Domain-ID.html explains what the domain id is.
+To set it, use:
+export ROS_DOMAIN_ID=<your_team_number>Note: Make sure to export ROS_DOMAIN_ID in every new terminal. Otherwise, you won’t see your car’s ROS topics.
+
+Connecting the joystick
+Put the controller in D-input mode: hold Power + B
+Verify:
+ls -l /dev/input/js0
+Remap the deadman buttons:
+	cd ~/f1tenth_ws/src/f1tenth_system/f1tenth_stack/config
+sed -i 's/deadman_buttons: \[4\]/deadman_buttons: [6]/; s/deadman_buttons: \[5\]/deadman_buttons: [8]/' joy_teleop.yaml
+Rebuild:
+cd ~/f1tenth_ws && colcon build --packages-select f1tenth_stack
+source install/setup.bash
+Verify, car on a stand:
+ros2 topic echo /teleop
+Messages only while L1 is held.
+
+Teleop, Deadman’s switches with PS4 Joystick
+Hold to use message on /drive topic.
+Hold to use joystick teleop.
+Axis for throttle
+Axis for steering
+
+How to start teleop and the LiDAR
+Sourcing overlays and underlays
+	source /opt/ros/jazzy/setup.bash
+	cd $HOME/f1tenth_ws
+	source install/setup.bash
+Launch the bringup
+	ros2 launch f1tenth_stack sick_bringup_launch.py
+You should then be able to launch RVIZ with rviz2 in the command line or open foxglove from https://app.foxglove.dev/ in the browser, add a scan topic, and change the frame to /laser.
+Note: We recommend using foxglove on your own laptop with the same ROS_DOMAIN_ID to avoid visualizations on the Jetson.
+
+Connecting the joystick (First time)
+Open the bluetooth settings, filter by joystick devices
+Hold the share and PS button on the joystick at the same time until the light bar flashes
+Pair the device (look around before you pair the joystick other teams might also be doing it at the same time)
+
+Remapping Joystick Controls(If needed)
+Echo the /joy topic to see what the mapping from joystick to a joy messages axis is.
+Identify the indices of buttons and axis that you want to use.
+Modify f1tenth_system/f1tenth_stack/config/joy_teleop.yaml to change the mapping.
+
+Getting an IP
+Connect the jetson to the same network as your laptop
+AirPennNet’s firewall may prevent you from SSH, in which case you can resort to a mobile hotspot
+Obtain the ip of the jetson using
+ip -br -4 addr show scope global
+Note down the IP Address on wlan0
+
+
+SSH
+Check that SSH is running
+systemctl is-active ssh && echo "ssh: running" || echo "ssh: not running"
+If running proceed to next slide
+If not, install and activate it
+sudo apt update
+sudo apt install -y openssh-server
+sudo systemctl enable --now ssh
+systemctl status ssh --no-pager
+
+Connect from your Laptop
+Using the IP from before, SSH into the Jetson
+ssh nvidia@<your_ip_address>
+Note that GUI applications will not not show
+nvidia@nvidia-desktop:~/Downloads$ gedit test.py 
+(gedit:10354): Gtk-WARNING **: 11:40:48.018: cannot open display: 
+Good practice: install tmux
+sudo apt install tmux 
+Tmux is a terminal multiplexer; it allows you to create several "pseudo terminals" from a single terminal. ~ Redhat
+
+Optional: using tmux Session
+Create a named tmux session
+tmux new -s ros
+You can list active tmux sessions using
+tmux ls 
+You can then disconnect from the session using
+Ctrl+B D 
+You can then reconnect using
+tmux attach -t ros 
+
+Optional: tmux, Killing the Session
+Create a named tmux session
+tmux new -s ros
+You can list active tmux sessions using
+tmux ls 
+You can then disconnect from the session using
+Ctrl+B D 
+You can then re-attach using
+tmux attach -t ros 
+
+Optional: Common tmux Commands
+Create your own config (better) or use the following:
+Split the multiplexer horizontally
+Ctrl+B “
+Split the multiplexer vertically
+Ctrl+B % 
+Enable mouse control (select, resize, etc…)
+set -g mouse on 
+Many more functionalities - cheatsheet:
+https://tmuxcheatsheet.com/
+
+SSH from Local IDE
+You can use any IDE to edit files on the car - FYI, VSCode takes up ~2GB of RAM on the Jetson
+Usually faster to develop and you can use your usual setup (i.e your Layouts, configs, Copilot/Claude/…)
+To do so with VSCode:
+install the Remote - SSH extension
+Open command palette and select “Connec to Host”
+
+SSH from Local IDE
+Select “Add New SSH Host…”
+
+
+Use the same command you used to connect in the terminal
+
+SSH from Local IDE
+Click Connect from Popup in bottom right corner
+
+
+A new window will open prompting for password
+
+SSH from Local IDE
+After entering the password
+
+
+
+
+SSH from Local IDE
+Select Open Folder to Browse Jetson’s files
+
+
+
+
+VESC Tuning
+
+Parameter Tuning
+The guide can be found at
+https://f1tenth.readthedocs.io/en/main/getting_started/driving/drive_calib_odom.html
+
+Parameter Tuning
+You’ll have to find the right speed to erpm gain, and the right steering angle to servo offset so that the odometry is somewhat accurate.
+Parameter file is located at:
+$HOME/f1tenth_ws/src/f1tenth_system/f1tenth_stack/config/vesc.yaml
+The three parameters you’ll need to tune are:
+Speed_to_erpm_gain (odometry distance calibration)
+Steering_angle_to_servo_offset (going in a straight line)
+Steering_angle_to_servo_gain (semi-circle diameter check)
+
+vesc.yaml
+/**:
+  # general parameters shared by all vesc-related nodes
+  ros__parameters:
+    # erpm (electrical rpm) = speed_to_erpm_gain * speed (meters / second) + speed_to_erpm_offset
+    speed_to_erpm_gain: 4614.0
+    speed_to_erpm_offset: 0.0
+
+    # servo value (0 to 1) =  steering_angle_to_servo_gain * steering angle (radians) + steering_angle_to_servo_offset
+    steering_angle_to_servo_gain: -1.2135
+    steering_angle_to_servo_offset: 0.5304
+
+
+Tuning the steering offset
+Tuning loop:
+Start teleop
+Drive the car in a straight line a few times. It’ll never be perfectly straight but if it drives straight most of time it’ll be fine.
+Adjust steering_angle_to_servo_offset in vesc.yaml, call colcon build, and go back to step 1.
+
+
+Tuning the steering gain
+This gain takes a steering angle and converts it into a servo position. We use the kinematic model to find this gain. The turning radius is calculated as R=L/(2sin(beta)) where L is the wheelbase of the vehicle (around 33cm), and beta is arctan(0.5tan(delta)) where delta is the maximum steering angle of the car (around 0.36 radians). The turning radius comes out to be around 0.947 meters. Thus, when turning a half circle, the diameter of the half circle should be 1.784 meters.
+
+Tuning the steering gain
+Before tuning:
+	Set up the tape measure again like you did when tuning the odometry.
+Tuning loop:
+Place the car at the 0 of the tape measure where this time the car’s rear axle lines up with the tape measure, and the x-axis (roll axis) of the car coincides with 0.
+Start teleop.
+Set steering angle to the maximum to one side depending on your setup. For example, if the measuring tape is to the left of the car, turn left all the way.
+Hold the steering and drive the car slowly and steadily till it runs over the tape measure and the rear axle re-aligns with the tape measure again. 
+Take a measurement with the car’s x-axis. The goal is 1.784 meters. If it overshoots, increase the gain slightly (0.1 at a time). If it undershoots, decrease the gain.
+Don’t forget to call colcon build after you adjust your gain values.
+
+Tuning Odometry
+Before tuning:
+Extend your tape measure to around 4-5 meters on the floor, make sure it won’t shift around during tuning.
+Tuning loop:
+Place the car at the 0 of the tape measure. Make sure the rear axle of the car is lined up with 0.
+Start teleop
+Open another terminal, use the following command to echo the odometry messages. We want to pay attention to pose/pose/position/x:
+	ros2 topic echo --no-arr /odom
+
+Tuning the VESC
+If your motor is not performing as expected (i.e lag to startup, too slow, etc..), you may need to tune the VESC’s internal parameters using the VESC Tool.
+
+To tune the VESC use the following instructions:
+https://f1tenth.readthedocs.io/en/main/getting_started/firmware/firmware_vesc.html

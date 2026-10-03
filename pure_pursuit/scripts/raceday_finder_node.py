@@ -15,22 +15,33 @@ class RacedayFinder(Node):
         
         #Path to the csv, we may need to adjust this path based on where the file is located
         self.csv_path = os.path.join(package_dir,'waypoints','raceday.csv')
-        self.file = open(csv_path,'w')
+        self.file = open(self.csv_path,'w')
         self.file.write("x,y,speed\n")
         self.subscription = self.create_subscription(Odometry,'/pf/pose/odom', self.save_waypoint, 10)
 
-    def save_waypoint(self, msg):
+        # Speed from wheel/VESC odometry
+        self.odom_subscription = self.create_subscription(
+            Odometry,
+            '/odom',
+            self.speed_callback,
+            10
+        )
+        self.speed = 0.0
+    def speed_callback(self, msg):
+        self.speed = msg.twist.twist.linear.x
 
-        x = msg.pose.pose.position.x
-       
-        y = msg.pose.pose.position.y
+    def save_waypoint(self, pose_msg):
+
+        x = pose_msg.pose.pose.position.x
+        y = pose_msg.pose.pose.position.y
+        speed = self.speed
 
         if abs(speed) < 0.1:
             return
 
         self.get_logger().info(f"x = {x}, y = {y}")
 
-        self.file.write(f"{x},{y}")
+        self.file.write(f"{x},{y},{speed}\n")
         self.file.flush()  # Ensure data is written to the file immediately
     
 def main(args = None):
