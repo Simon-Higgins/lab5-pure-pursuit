@@ -122,7 +122,7 @@ class PurePursuit(Node):
         nearest_L_point = waypoints[nearest_L_index]
 
         #This is the angle our car is currently facing, we will need it to rotate our coordinate frame into the standard reference frame
-        yaw = nmsg.pose.pose.orientation
+        yaw = msg.pose.pose.orientation
         #Rotation matrix to rotate our coordinate frame into the standard reference frame
         rotation_matrix = np.array([
         [np.cos(-yaw), -np.sin(-yaw)],

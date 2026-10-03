@@ -11,7 +11,10 @@ class RacedayFinder(Node):
     def __init__(self):
         super().__init__('raceday_finder_node')
         self.get_logger().info("GOT ODOM")
-        csv_path = os.path.expanduser('~/roboracer_ws/src/ese-6150-lab-5-pure-pursuit-group-2/pure_pursuit/waypoints/raceday.csv')
+        package_dir = get_package_share_directory('pure_pursuit')
+        
+        #Path to the csv, we may need to adjust this path based on where the file is located
+        self.csv_path = os.path.join(package_dir,'waypoints','raceday.csv')
         self.file = open(csv_path,'w')
         self.file.write("x,y,speed\n")
         self.subscription = self.create_subscription(Odometry,'/pf/pose/odom', self.save_waypoint, 10)
