@@ -113,6 +113,8 @@ class PurePursuit(Node):
         nearest_L_index = start_idx + local_l_index
         nearest_L_point = waypoints[nearest_L_index]
 
+        target_distance = distances[nearest_L_index]
+
         
         self.get_logger().info(
             f"WAYPOINT: nearest={nearest_point_idx} "
