@@ -37,6 +37,8 @@ class PurePursuit(Node):
         self.wheelbase = 0.33  # wheelbase of the car in meters (sim car: lf + lr = 0.33), tune this for real car
 
         package_dir = get_package_share_directory('pure_pursuit')
+
+        self.nearest_idx = None
         
         #Path to the csv, we may need to adjust this path based on where the file is located
 
@@ -67,7 +69,8 @@ class PurePursuit(Node):
         x = pose_msg.pose.pose.position.x
     
         #Car Y Position
-        y = pose_msg.pose.pose.position.y      
+        y = pose_msg.pose.pose.position.y     
+         
 
         #All of the x,y waypoints in our csv file
         waypoints = self.waypoints
@@ -75,28 +78,49 @@ class PurePursuit(Node):
         #Vector of our current position
         current_pos = np.array([x, y])
 
-        #Find distances from our current position to all of the waypoints
-        distances = np.linalg.norm(waypoints - current_pos,axis=1)
+    
+        # Calculate distance from car to every waypoint
+        distances = np.linalg.norm(waypoints - current_pos, axis=1)
 
-        #Pick out the index of the nearest point
-        nearest_point_idx = np.argmin(distances)
+        # Find nearest waypoint
+        if self.nearest_idx is None:
+            # First callback: search the entire raceline
+            nearest_point_idx = np.argmin(distances)
+        else:
+            # After that, only search forward from where we were
+            start_idx = self.nearest_idx
+            end_idx = min(start_idx + 100, len(waypoints))
 
-        #Lookahead grows with speed so steering stays calm on fast straights
+            local_distances = distances[start_idx:end_idx]
+            nearest_point_idx = start_idx + np.argmin(local_distances)
+
+        # Remember where we are on the raceline
+        self.nearest_idx = nearest_point_idx
+
+        # Lookahead distance
         L = self.L
 
+        # Search only a reasonable distance forward along the waypoint sequence
+        start_idx = nearest_point_idx
+        end_idx = min(start_idx + 150, len(waypoints))
 
-        # Only consider waypoints from the nearest point onward
-        filtered_distances = distances[nearest_point_idx:]
+        forward_distances = distances[start_idx:end_idx]
 
-        # Find the waypoint whose distance from the car is closest to L
-        local_l_index = np.argmin(np.abs(filtered_distances - L))
+        local_l_index = np.argmin(
+            np.abs(forward_distances - L)
+            )
 
-        # Convert the index in filtered_distances back to the full waypoint array
-        nearest_L_index = nearest_point_idx + local_l_index
-
-#       Get the actual target waypoint
+        nearest_L_index = start_idx + local_l_index
         nearest_L_point = waypoints[nearest_L_index]
-    
+
+        
+        self.get_logger().info(
+            f"WAYPOINT: nearest={nearest_point_idx} "
+            f"target={nearest_L_index} "
+            f"target_xy=({nearest_L_point[0]:.2f},{nearest_L_point[1]:.2f}) "
+            f"target_dist={target_distance:.2f}"
+        )
+
         #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
                             pose_msg.pose.pose.orientation.y, 
@@ -106,6 +130,10 @@ class PurePursuit(Node):
                 #This is the angle our car is currently facing, we will need it to rotate our coordinate frame into the standard reference frame
         yaw = np.arctan2(2 * (quaternion[3] * quaternion[2] + quaternion[0] * quaternion[1]),
                             1 - 2 * (quaternion[1]**2 + quaternion[2]**2))
+
+        self.get_logger().info(
+    f"POSE: x={x:.2f} y={y:.2f} yaw={np.degrees(yaw):.1f}"
+)
 
         #Rotation matrix to rotate our coordinate frame into the standard reference frame
         rotation_matrix = np.array([
@@ -122,6 +150,11 @@ class PurePursuit(Node):
 
         #Apply a rotation to our distances to get the new x y coordinates of our goal point in the standard reference frame - review slides for more details on this 
         rotated_distances = rotation_matrix @ vectorized_distance
+
+        self.get_logger().info(
+            f"LOCAL: x={rotated_distances[0]:.2f} "
+            f"y={rotated_distances[1]:.2f}"
+        )
 
         #Curvature
         curvature = (2 * rotated_distances[1]) / (L**2)
