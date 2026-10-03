@@ -24,7 +24,7 @@ class PurePursuit(Node):
         #True if the csv was recorded driving the opposite way to the graded/leaderboard direction (set in spielberg_launch.py)
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
-        self.L = float(self.declare_parameter('lookahead', 1.2).value)  # lookahead distance in meters, set per track in the launch file
+        self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
         #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
         self.max_speed = float(self.declare_parameter('speed', 1.0).value)
         self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
@@ -46,40 +46,13 @@ class PurePursuit(Node):
         self.file_data = np.loadtxt(self.csv_path,delimiter=",",skiprows=1)
 
         #The recording has a point every few millimetres and runs a little past where it started.
-        #Keep a point every 5 cm and cut it into one closed lap so we can wrap from the end back to the start
-        keep = self.make_loop(self.file_data[:,:2], 0.05)
-        self.waypoints = self.file_data[keep, :2]
-        #Speed for each waypoint, if the csv has a third column (for optimised spielberg run)
-        self.waypoint_speeds = self.file_data[keep, 2] if self.file_data.shape[1] > 2 else None
-        if self.reverse:
-            self.waypoints = self.waypoints[::-1].copy()
-            if self.waypoint_speeds is not None:
-                self.waypoint_speeds = self.waypoint_speeds[::-1].copy()
+
+        self.waypoints = self.file_data[:, :2]
         
         #Subscribe to Odometry to get the current position of the car, we will need to change this to the correct topic for the actual car
         self.pose = self.create_subscription(Odometry,'/pf/pose/odom', self.pose_callback, 10)
         #Drive publisher - We will need to change this to the correct topic for the actual car
         self.drive_pub = self.create_publisher(AckermannDriveStamped, '/drive', 10)
-
-    
-    @staticmethod
-    def make_loop(xy, spacing):
-        #Keep only points at least `spacing` apart (returns the row numbers kept)
-        keep = [0]
-        for i in range(1, len(xy)):
-            if np.linalg.norm(xy[i] - xy[keep[-1]]) >= spacing - 1e-6:
-                keep.append(i)
-        keep = np.array(keep)
-        pts = xy[keep]
-        #In the second half of the recording, cut where the path comes closest to its start
-        travelled = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))))
-        second_half = np.flatnonzero(travelled > 0.5 * travelled[-1])
-        if second_half.size:
-            gap = np.linalg.norm(pts[second_half] - pts[0], axis=1)
-            k = int(np.argmin(gap))
-            if gap[k] < 1.0:
-                keep = keep[:second_half[k]]
-        return keep
 
     def publish_drive(self, speed, steering=0.0):
         msg = AckermannDriveStamped()
@@ -111,21 +84,19 @@ class PurePursuit(Node):
         #Lookahead grows with speed so steering stays calm on fast straights
         L = self.L
 
-        #Filter down all of our points to only ones that are beyond our nearest point so we don't go backwards.
-        #Wrap past the end of the list back to the start, and only look a little past L (points are 5 cm apart)
-        
-        
-                #Filter down all of our points to only ones that are beyond our nearest point so we don't go backwards.
-        #Wrap past the end of the list back to the start, and only look a little past L (points are 5 cm apart)
-        ahead = (nearest_point_idx + np.arange(int(2 * L / 0.05) + 20)) % len(waypoints)
-        filtered_distances = distances[ahead]
 
-        #Find the point closest to L meters away from us - this will be our goal point
-        local_l_index = np.argmin(np.abs(filtered_distances-L))
-        nearest_L_index = ahead[local_l_index]
+        # Only consider waypoints from the nearest point onward
+        filtered_distances = distances[nearest_point_idx:]
+
+        # Find the waypoint whose distance from the car is closest to L
+        local_l_index = np.argmin(np.abs(filtered_distances - L))
+
+        # Convert the index in filtered_distances back to the full waypoint array
+        nearest_L_index = nearest_point_idx + local_l_index
+
+#       Get the actual target waypoint
         nearest_L_point = waypoints[nearest_L_index]
-
-
+    
         #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
                             pose_msg.pose.pose.orientation.y, 
@@ -160,17 +131,16 @@ class PurePursuit(Node):
 
         #Go fast when the path ahead is fairly straight, slow down for corners
         speed = self.max_speed if abs(steering_angle) < self.slow_angle else self.corner_speed
-        if self.use_csv_speed and self.waypoint_speeds is not None:
-            speed = self.speed_scale * self.waypoint_speeds[nearest_point_idx]
 
         self.get_logger().info(
-        f"pos=({x:.2f},{y:.2f}) "
-        f"target=({nearest_L_point[0]:.2f},{nearest_L_point[1]:.2f}) "
-        f"L={L:.2f} "
-        f"local=({rotated_distances[0]:.2f},{rotated_distances[1]:.2f}) "
-        f"steer={steering_angle:.3f}"
-    )
-
+            f"pos=({x:.2f},{y:.2f}) "
+            f"nearest_idx={nearest_point_idx} "
+            f"target_idx={nearest_L_index} "
+            f"target=({nearest_L_point[0]:.2f},{nearest_L_point[1]:.2f}) "
+            f"L={L:.2f} "
+            f"local=({rotated_distances[0]:.2f},{rotated_distances[1]:.2f}) "
+            f"steer={steering_angle:.3f}"
+        )
         #Publish the drive message with the calculated speed and steering angle
         self.publish_drive(speed, steering_angle)
 
