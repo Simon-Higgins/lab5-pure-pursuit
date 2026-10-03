@@ -24,7 +24,7 @@ class PurePursuit(Node):
         #True if the csv was recorded driving the opposite way to the graded/leaderboard direction (set in spielberg_launch.py)
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
-        self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
+        self.L = float(self.declare_parameter('lookahead', 1.2).value)  # lookahead distance in meters, set per track in the launch file
         #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
         self.max_speed = float(self.declare_parameter('speed', 1.0).value)
         self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
@@ -109,9 +109,13 @@ class PurePursuit(Node):
         nearest_point_idx = np.argmin(distances)
 
         #Lookahead grows with speed so steering stays calm on fast straights
-        L = self.L + self.lookahead_gain * abs(speed)
+        L = self.L
 
         #Filter down all of our points to only ones that are beyond our nearest point so we don't go backwards.
+        #Wrap past the end of the list back to the start, and only look a little past L (points are 5 cm apart)
+        
+        
+                #Filter down all of our points to only ones that are beyond our nearest point so we don't go backwards.
         #Wrap past the end of the list back to the start, and only look a little past L (points are 5 cm apart)
         ahead = (nearest_point_idx + np.arange(int(2 * L / 0.05) + 20)) % len(waypoints)
         filtered_distances = distances[ahead]
@@ -120,6 +124,7 @@ class PurePursuit(Node):
         local_l_index = np.argmin(np.abs(filtered_distances-L))
         nearest_L_index = ahead[local_l_index]
         nearest_L_point = waypoints[nearest_L_index]
+
 
         #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
@@ -157,6 +162,14 @@ class PurePursuit(Node):
         speed = self.max_speed if abs(steering_angle) < self.slow_angle else self.corner_speed
         if self.use_csv_speed and self.waypoint_speeds is not None:
             speed = self.speed_scale * self.waypoint_speeds[nearest_point_idx]
+
+        self.get_logger().info(
+        f"pos=({x:.2f},{y:.2f}) "
+        f"target=({nearest_L_point[0]:.2f},{nearest_L_point[1]:.2f}) "
+        f"L={L:.2f} "
+        f"local=({rotated_distances[0]:.2f},{rotated_distances[1]:.2f}) "
+        f"steer={steering_angle:.3f}"
+    )
 
         #Publish the drive message with the calculated speed and steering angle
         self.publish_drive(speed, steering_angle)

@@ -21,6 +21,8 @@ install(PROGRAMS
   scripts/pure_pursuit_node.py
   scripts/levine_finder_node.py
   scripts/spielberg_finder_node.py
+  scripts/raceday_finder_node.py
+  scripts/pure_pursuit_raceday_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
