@@ -84,7 +84,6 @@ class PurePursuit(Node):
         #Lookahead grows with speed so steering stays calm on fast straights
         L = self.L
 
-
         # Only consider waypoints from the nearest point onward
         filtered_distances = distances[nearest_point_idx:]
 
