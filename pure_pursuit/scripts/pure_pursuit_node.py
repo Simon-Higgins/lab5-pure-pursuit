@@ -8,6 +8,9 @@ from ackermann_msgs.msg import AckermannDriveStamped, AckermannDrive
 import os
 from nav_msgs.msg import Odometry
 from ament_index_python.packages import get_package_share_directory
+from visualization_msgs.msg import Marker
+from geometry_msgs.msg import Point
+from rclpy.qos import QoSProfile, DurabilityPolicy
 
 
 
@@ -36,6 +39,10 @@ class PurePursuit(Node):
         #Look further ahead the faster we go: L = lookahead + lookahead_gain * speed
         self.lookahead_gain = float(self.declare_parameter('lookahead_gain', 0.0).value)
         self.wheelbase = 0.33  # wheelbase of the car in meters (sim car: lf + lr = 0.33), tune this for real car
+        #Pose topic: the sim's ground truth by default; on the car use the particle filter (/pf/pose/odom)
+        self.odom_topic = self.declare_parameter('odom_topic', '/ego_racecar/odom').value
+        #True for a closed lap (wraps end -> start); False for a one-way path (car stops at the end)
+        self.loop = bool(self.declare_parameter('loop', True).value)
 
         package_dir = get_package_share_directory('pure_pursuit')
         
@@ -45,13 +52,17 @@ class PurePursuit(Node):
 
         elif self.track == 'spielberg':
             self.csv_path = os.path.join(package_dir,'waypoints','spielberg.csv')
+
+        else:
+            #any other track name loads waypoints/<track>.csv (e.g. 'raceday' on the real car)
+            self.csv_path = os.path.join(package_dir,'waypoints',f'{self.track}.csv')
         
         #Open the csv file and load the data into a numpy array
         self.file_data = np.loadtxt(self.csv_path,delimiter=",",skiprows=1)
 
         #The recording has a point every few millimetres and runs a little past where it started.
         #Keep a point every 5 cm and cut it into one closed lap so we can wrap from the end back to the start
-        keep = self.make_loop(self.file_data[:,:2], 0.05)
+        keep = self.make_loop(self.file_data[:,:2], 0.05, self.loop)
         self.waypoints = self.file_data[keep, :2]
         #Speed for each waypoint, if the csv has a third column (for optimised spielberg run)
         self.waypoint_speeds = self.file_data[keep, 2] if self.file_data.shape[1] > 2 else None
@@ -61,13 +72,28 @@ class PurePursuit(Node):
                 self.waypoint_speeds = self.waypoint_speeds[::-1].copy()
         
         #Subscribe to Odometry to get the current position of the car, we will need to change this to the correct topic for the actual car
-        self.pose = self.create_subscription(Odometry,'/ego_racecar/odom', self.pose_callback, 10)
+        self.pose = self.create_subscription(Odometry, self.odom_topic, self.pose_callback, 10)
         #Drive publisher - We will need to change this to the correct topic for the actual car
         self.drive_pub = self.create_publisher(AckermannDriveStamped, '/drive', 10)
 
+        #Visualization for the video only. Off by default: the autograder only allows /drive,
+        #so these publishers are not even created unless visualize:=true
+        self.visualize = bool(self.declare_parameter('visualize', False).value)
+        if self.visualize:
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.path_pub = self.create_publisher(Marker, '/pure_pursuit/waypoints', latched)
+            self.goal_pub = self.create_publisher(Marker, '/pure_pursuit/goal', 10)
+            self.path_marker = self.make_marker(Marker.LINE_STRIP, 0, (0.1, 0.8, 0.2), 0.08)
+            drawn = np.vstack([self.waypoints, self.waypoints[:1]]) if self.loop else self.waypoints
+            self.path_marker.points = [Point(x=float(px), y=float(py), z=0.05) for px, py in drawn]
+            self.path_pub.publish(self.path_marker)
+            #re-send the path every second so a viewer that connects later still gets it
+            self.create_timer(1.0, lambda: self.path_pub.publish(self.path_marker))
+            self.last_goal_pub = None
+
     
     @staticmethod
-    def make_loop(xy, spacing):
+    def make_loop(xy, spacing, close=True):
         #Keep only points at least `spacing` apart (returns the row numbers kept)
         keep = [0]
         for i in range(1, len(xy)):
@@ -78,12 +104,26 @@ class PurePursuit(Node):
         #In the second half of the recording, cut where the path comes closest to its start
         travelled = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))))
         second_half = np.flatnonzero(travelled > 0.5 * travelled[-1])
-        if second_half.size:
+        if close and second_half.size:
             gap = np.linalg.norm(pts[second_half] - pts[0], axis=1)
             k = int(np.argmin(gap))
             if gap[k] < 1.0:
                 keep = keep[:second_half[k]]
         return keep
+
+    def make_marker(self, kind, marker_id, rgb, size):
+        '''Create a visualization marker of the waypoints or goal.'''
+        m = Marker()
+        m.header.frame_id = 'map'
+        m.ns = 'pure_pursuit'
+        m.id = marker_id
+        m.type = kind
+        m.action = Marker.ADD
+        m.pose.orientation.w = 1.0
+        m.scale.x = m.scale.y = m.scale.z = size
+        m.color.r, m.color.g, m.color.b = rgb
+        m.color.a = 1.0
+        return m
 
     def publish_drive(self, speed, steering=0.0):
         msg = AckermannDriveStamped()
@@ -121,7 +161,8 @@ class PurePursuit(Node):
 
         #Filter down all of our points to only ones that are beyond our nearest point so we don't go backwards.
         #Wrap past the end of the list back to the start, and only look a little past L (points are 5 cm apart)
-        ahead = (nearest_point_idx + np.arange(int(2 * L / 0.05) + 20)) % len(waypoints)
+        ahead = nearest_point_idx + np.arange(int(2 * L / 0.05) + 20)
+        ahead = ahead % len(waypoints) if self.loop else np.minimum(ahead, len(waypoints) - 1)
         filtered_distances = distances[ahead]
 
         #Find the point closest to L meters away from us - this will be our goal point
@@ -165,9 +206,24 @@ class PurePursuit(Node):
         speed = self.max_speed if abs(steering_angle) < self.slow_angle else self.corner_speed
         if self.use_csv_speed and self.waypoint_speeds is not None:
             speed = self.speed_scale * self.waypoint_speeds[nearest_point_idx]
+        #One-way path: stop once we are within half a metre of its last point
+        if not self.loop and np.linalg.norm(waypoints[-1] - current_pos) < 0.5:
+            speed = 0.0
 
         #Publish the drive message with the calculated speed and steering angle
         self.publish_drive(speed, steering_angle)
+
+        #Show the goal point we are chasing (video only), at most 20 times a second
+        now = self.get_clock().now()
+        if self.visualize and (self.last_goal_pub is None
+                               or (now - self.last_goal_pub).nanoseconds > 50_000_000):
+            self.last_goal_pub = now
+            goal = self.make_marker(Marker.SPHERE, 1, (1.0, 0.1, 0.1), 0.3)
+            goal.header.stamp = now.to_msg()
+            goal.pose.position.x = float(nearest_L_point[0])
+            goal.pose.position.y = float(nearest_L_point[1])
+            goal.pose.position.z = 0.15
+            self.goal_pub.publish(goal)
 
 def main(args=None):
     rclpy.init(args=args)

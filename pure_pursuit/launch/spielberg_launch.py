@@ -4,11 +4,16 @@
 
 """
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
     return LaunchDescription([
+        # visualize:=true shows the waypoints and goal point (for the video); off for grading
+        DeclareLaunchArgument('visualize', default_value='false'),
         Node(
             package='pure_pursuit',
             name='spielberg',
@@ -17,6 +22,7 @@ def generate_launch_description():
             # from its curvature.
             # Older paths kept in waypoints/: spielberg_centerline.csv, spielberg_recorded_simon.csv
             parameters=[{'track': 'spielberg', 'use_csv_speed': True, 'speed_scale': 0.85,
-                         'lookahead': 1.0, 'lookahead_gain': 0.25}]
+                         'lookahead': 1.0, 'lookahead_gain': 0.25,
+                         'visualize': ParameterValue(LaunchConfiguration('visualize'), value_type=bool)}]
         )
     ])

@@ -1,0 +1,69 @@
+How to load and see waypoints in sim (foxglove):
+
+Terminal 1, the simulator:
+source ~/sim_ws/.venv/bin/activate
+source ~/sim_ws/install/setup.bash
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py
+
+
+NEXT Terminal 2, pure pursuit with visualization on:
+cd ~/roboracer_ws
+colcon build --symlink-install --packages-select pure_pursuit
+source install/setup.bash
+ros2 launch pure_pursuit levine_launch.py visualize:=true
+
+
+THEN In Foxglove:
+1. Connect to ws://localhost:8765 if it hasn't connected already.
+2. In the Map View panel, click the gear icon to open its settings, then expand Topics.
+3. Turn on the eye icon next to /pure_pursuit/waypoints and /pure_pursuit/goal
+
+----------------------------------------------------
+
+
+How to load and see waypoints in real (on the car):
+
+What runs where: everything ROS runs on the car (over SSH). The laptop only runs
+Foxglove, connected to the car's foxglove_bridge.
+
+EVERY new car terminal:
+source /opt/ros/jazzy/setup.bash && source ~/f1tenth_ws/install/setup.bash (in each terminal)
+
+Terminal 1, sensors + joystick:
+ros2 launch f1tenth_stack sick_bringup_launch.py
+
+Terminal 2, particle filter on our map that we recorded (map/levine_2nd.yaml):
+ros2 launch particle_filter localize_launch.py        (confirm the exact command/config from class)
+Check it publishes the pose our node follows:  ros2 topic hz /pf/pose/odom
+In Foxglove, give it a starting guess with the "2D Pose Estimate" tool if the scan does not line up with the map.
+
+Terminal 3, Foxglove bridge (so the laptop can watch):
+ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+
+
+(STEP A, record the waypoints for the car to follow (if we dont have them):
+Terminal 4:
+ros2 launch pure_pursuit raceday_finder_launch.py
+Drive the path you want with the joystick, slowly and smoothly (walking pace is fine), then Ctrl+C.
+It writes waypoints/raceday.csv (only while the car is moving). This REPLACES the old raceday.csv,
+so commit it from the car if the run was good.
+The path does not need to be a loop: the car follows it once and stops at the end.)
+
+
+STEP B, follow the waypoints with them shown in Foxglove:
+Put the car at the START of the recorded path, facing the way you drove it.
+Terminal 4:
+ros2 launch pure_pursuit raceday_launch.py visualize:=true
+It follows raceday.csv at 1.5 m/s (1.0 m/s in turns) using the particle filter pose
+and stops 0.5 m before the end. Keep a hand on the joystick / be ready to stop it.
+
+
+On the laptop, Foxglove:
+1. Open connection -> ws://<car-ip>(172.20.10.2):8765
+2. In the 3D (Map View) panel set the display frame to "map".
+3. Turn on these topics:  /map  /scan  /pf/pose/odom  /pure_pursuit/waypoints  /pure_pursuit/goal
+   Green line = the waypoints, red ball = the point the car is steering to.
+4. Screen-record Foxglove while filming the car (submission wants both).
+
+If the car wobbles, lower 'speed' in launch/raceday_launch.py; if it cuts corners, lower 'lookahead'.
+If the car gets 'lost' then increase the speed (advice we got from another team).
