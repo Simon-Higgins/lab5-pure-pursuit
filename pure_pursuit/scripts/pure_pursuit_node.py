@@ -31,13 +31,9 @@ class PurePursuit(Node):
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
 
-        self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
+        self.L = float(self.declare_parameter('lookahead', 0.75).value)  # lookahead distance in meters, set per track in the launch file
         
-        #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
-        self.max_speed = float(self.declare_parameter('speed', 1.0).value)
-        self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
-        self.slow_angle = float(self.declare_parameter('slow_angle', 0.15).value)  # radians
-        
+    
         #If the csv has a speed column, use_csv_speed drives at those speeds (times speed_scale) instead
         #Helps to control the car around corners better
         self.use_csv_speed = bool(self.declare_parameter('use_csv_speed', False).value)
@@ -212,7 +208,121 @@ class PurePursuit(Node):
         steering_angle = np.arctan(curvature * self.wheelbase)
 
         #Go fast when the path ahead is fairly straight, slow down for corners
-        speed = self.max_speed if abs(steering_angle) < self.slow_angle else self.corner_speed
+        angle = abs(steering_angle)
+
+        # ============================================================
+        # LEVINE
+        # KNOWN-GOOD SAFE ~8.1 TABLE — DO NOT TOUCH
+        # ============================================================
+
+        if self.track == 'levine':
+
+            if angle < 0.008:
+                speed = 9.5
+            elif angle < 0.015:
+                speed = 9.0
+            elif angle < 0.025:
+                speed = 8.2
+            elif angle < 0.035:
+                speed = 7.0      # critical Levine corner fix
+            elif angle < 0.045:
+                speed = 6.7
+            elif angle < 0.055:
+                speed = 6.0
+            elif angle < 0.070:
+                speed = 5.4
+            elif angle < 0.085:
+                speed = 4.9
+            elif angle < 0.100:
+                speed = 4.5
+            elif angle < 0.120:
+                speed = 4.1
+            elif angle < 0.140:
+                speed = 3.8
+            elif angle < 0.165:
+                speed = 3.5
+            elif angle < 0.190:
+                speed = 3.2
+            elif angle < 0.220:
+                speed = 3.0
+            elif angle < 0.250:
+                speed = 2.8
+            elif angle < 0.280:
+                speed = 2.7
+            elif angle < 0.320:
+                speed = 2.6
+            else:
+                speed = 2.5
+
+
+        # ============================================================
+        # SPIELBERG
+        # MUCH MORE AGGRESSIVE
+        # ============================================================
+
+        elif self.track == 'spielberg':
+
+            # STRAIGHTS — preserve the speed
+            if angle < 0.008:
+                speed = 10.0
+            elif angle < 0.015:
+                speed = 9.5
+            elif angle < 0.025:
+                speed = 9.0
+
+            # FAST SWEEPERS — small reduction
+            elif angle < 0.040:
+                speed = 8.0
+            elif angle < 0.055:
+                speed = 7.2
+            elif angle < 0.070:
+                speed = 6.5
+
+            # CORNERS — back these off
+            elif angle < 0.090:
+                speed = 5.8
+            elif angle < 0.110:
+                speed = 5.2
+            elif angle < 0.130:
+                speed = 4.8
+
+            # MEDIUM / TIGHT
+            elif angle < 0.150:
+                speed = 4.5
+            elif angle < 0.170:
+                speed = 4.2
+            elif angle < 0.190:
+                speed = 4.0
+            elif angle < 0.210:
+                speed = 3.8
+
+            # TIGHT CORNERS
+            elif angle < 0.230:
+                speed = 3.6
+            elif angle < 0.250:
+                speed = 3.4
+            elif angle < 0.270:
+                speed = 3.2
+            elif angle < 0.290:
+                speed = 3.0
+
+            # HAIRPINS
+            elif angle < 0.310:
+                speed = 2.9
+            elif angle < 0.340:
+                speed = 2.8
+            elif angle < 0.370:
+                speed = 2.7
+            else:
+                speed = 2.6
+
+        # ============================================================
+        # FALLBACK
+        # ============================================================
+
+        else:
+            speed = 3.0
+            
         if self.use_csv_speed and self.waypoint_speeds is not None:
             speed = self.speed_scale * self.waypoint_speeds[nearest_point_idx]
         #One-way path: stop once we are within half a metre of its last point

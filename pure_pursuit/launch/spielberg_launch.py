@@ -21,8 +21,8 @@ def generate_launch_description():
             # spielberg.csv: the sim centerline moved 40% toward the sim raceline, with a speed per point
             # from its curvature.
             # Older paths kept in waypoints/: spielberg_centerline.csv, spielberg_recorded_simon.csv
-            parameters=[{'track': 'spielberg', 'use_csv_speed': True, 'speed_scale': 0.85,
-                         'lookahead': 1.0, 'lookahead_gain': 0.25,
+            parameters=[{'track': 'spielberg', 'use_csv_speed': False, 'speed_scale': 0.85,
+                         'lookahead': 0.85, 'lookahead_gain': 0.25,
                          'visualize': ParameterValue(LaunchConfiguration('visualize'), value_type=bool)}]
         )
     ])
