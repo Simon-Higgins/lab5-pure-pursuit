@@ -23,6 +23,7 @@ install(PROGRAMS
   scripts/spielberg_finder_node.py
   scripts/raceday_finder_node.py
   scripts/pure_pursuit_raceday_node.py
+  scripts/pure_pursuit_raceday_node_2026_10_06.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
