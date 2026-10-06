@@ -18,7 +18,7 @@ def generate_launch_description():
             package='pure_pursuit',
             name='levine',
             executable='pure_pursuit_node.py',
-            # tuned in sim: 8 m/s straights, 3 m/s once steering passes 0.05 rad (9+ m/s hit the SE corner)
+            # tuned in sim: 8 m/s straights, 3 m/s once steering passes 0.05 rad
             parameters=[{'track': 'levine', 'speed': 8.0, 'corner_speed': 3.0,
                          'lookahead': 2.0, 'slow_angle': 0.05,
                          'visualize': ParameterValue(LaunchConfiguration('visualize'), value_type=bool)}]

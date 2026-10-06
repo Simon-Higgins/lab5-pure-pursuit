@@ -25,14 +25,17 @@ class PurePursuit(Node):
 
         self.declare_parameter('track', 'levine')
         self.track = self.get_parameter('track').value
+        
         #True if the csv was recorded driving the opposite way to the graded/leaderboard direction (set in spielberg_launch.py)
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
         self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
+        
         #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
         self.max_speed = float(self.declare_parameter('speed', 1.0).value)
         self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
         self.slow_angle = float(self.declare_parameter('slow_angle', 0.15).value)  # radians
+        
         # If the CSV has a speed column, scale its target speed at runtime.
         # Keep speed_scale as an overall multiplier, then apply a separate
         # multiplier for straights and corners. The CSV file itself is unchanged.
@@ -42,8 +45,10 @@ class PurePursuit(Node):
             self.declare_parameter('straight_speed_scale', 1.0).value)
         self.corner_speed_scale = float(
             self.declare_parameter('corner_speed_scale', 0.7).value)
+        
         #Look further ahead the faster we go: L = lookahead + lookahead_gain * speed
         self.lookahead_gain = float(self.declare_parameter('lookahead_gain', 0.0).value)
+        
         # Disable drive output when manually driving the car to inspect waypoint selection.
         self.enable_drive = bool(self.declare_parameter('enable_drive', True).value)
         self.visualize = bool(self.declare_parameter('visualize', False).value)
@@ -82,6 +87,7 @@ class PurePursuit(Node):
         self.drive_pub = self.create_publisher(AckermannDriveStamped, '/drive', 10)
 
         if self.visualize:
+            # if visualization is enabled, create the necessary publishers for RViz markers
             latched = QoSProfile(
                 depth=1,
                 reliability=ReliabilityPolicy.RELIABLE,
@@ -120,6 +126,7 @@ class PurePursuit(Node):
         return marker
 
     def publish_waypoint_path(self):
+        '''Publish the waypoint path as a LINE_STRIP marker in RViz.'''
         marker = self.make_marker(
             Marker.LINE_STRIP, 0, 'raceday_waypoints', (0.1, 0.9, 0.2), 0.06)
         marker.header.stamp = self.get_clock().now().to_msg()
@@ -138,6 +145,7 @@ class PurePursuit(Node):
         self.path_pub.publish(marker)
 
     def publish_selection_markers(self, current_pos, nearest_point, goal_point, lookahead):
+        '''Publish the nearest waypoint, lookahead goal, and lookahead circle as markers in RViz.'''
         now = self.get_clock().now().to_msg()
 
         nearest = self.make_marker(
@@ -223,7 +231,7 @@ class PurePursuit(Node):
                 nearest_L_point,
                 L)
     
-        #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
+        #This quaternion is used to calculate yaw.
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
                             pose_msg.pose.pose.orientation.y, 
                             pose_msg.pose.pose.orientation.z, 
@@ -252,7 +260,7 @@ class PurePursuit(Node):
         #Curvature
         curvature = (2 * rotated_distances[1]) / (L**2)
 
-        #Steering Angle - may need to tune the wheelbase as I'm not sure exactly how long our car is from axle to axle
+        #Steering Angle - may need to tune the wheelbase. Need to know how long our car is from axle to axle
         steering_angle = np.arctan(curvature * self.wheelbase)
         steering_angle = np.clip(
             steering_angle, -self.max_steering_angle, self.max_steering_angle)

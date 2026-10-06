@@ -21,17 +21,21 @@ class PurePursuit(Node):
 
         self.declare_parameter('track', 'levine')
         self.track = self.get_parameter('track').value
+        
         #True if the csv was recorded driving the opposite way to the graded/leaderboard direction (set in spielberg_launch.py)
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
         self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
+        
         #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
         self.max_speed = float(self.declare_parameter('speed', 1.0).value)
         self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
         self.slow_angle = float(self.declare_parameter('slow_angle', 0.15).value)  # radians
+        
         #If the csv has a speed column, use_csv_speed drives at those speeds (times speed_scale) instead
         self.use_csv_speed = bool(self.declare_parameter('use_csv_speed', False).value)
         self.speed_scale = float(self.declare_parameter('speed_scale', 1.0).value)
+        
         #Look further ahead the faster we go: L = lookahead + lookahead_gain * speed
         self.lookahead_gain = float(self.declare_parameter('lookahead_gain', 0.0).value)
         self.wheelbase = 0.33  # wheelbase of the car in meters (sim car: lf + lr = 0.33), tune this for real car
@@ -39,14 +43,12 @@ class PurePursuit(Node):
         package_dir = get_package_share_directory('pure_pursuit')
         
         #Path to the csv, we may need to adjust this path based on where the file is located
-
         self.csv_path = os.path.join(package_dir,'waypoints','raceday.csv')
         
         #Open the csv file and load the data into a numpy array
         self.file_data = np.loadtxt(self.csv_path,delimiter=",",skiprows=1)
 
         #The recording has a point every few millimetres and runs a little past where it started.
-
         self.waypoints = self.file_data[:, :2]
         
         #Subscribe to Odometry to get the current position of the car, we will need to change this to the correct topic for the actual car
@@ -96,7 +98,7 @@ class PurePursuit(Node):
 #       Get the actual target waypoint
         nearest_L_point = waypoints[nearest_L_index]
     
-        #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
+        #This quaternion is used to calculate yaw.
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
                             pose_msg.pose.pose.orientation.y, 
                             pose_msg.pose.pose.orientation.z, 
@@ -125,7 +127,7 @@ class PurePursuit(Node):
         #Curvature
         curvature = (2 * rotated_distances[1]) / (L**2)
 
-        #Steering Angle - may need to tune the wheelbase as I'm not sure exactly how long our car is from axle to axle
+        #Steering Angle - may need to tune the wheelbase. Need to know how long our car is from axle to axle
         steering_angle = np.arctan(curvature * self.wheelbase)
 
         #Go fast when the path ahead is fairly straight, slow down for corners

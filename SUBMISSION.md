@@ -4,4 +4,4 @@
 [Foxglove Sim Video](https://drive.google.com/file/d/1xBKvrOIk8BwrrzlaCxRR70MelFIXpcgx/view?usp=drivesdk)
 
 ## Real-car video link (pure pursuit in Levine with the particle filter, RViz screen recording included)
-[TO DO](https://tinyurl.com/22mts2ax)
+[Levine car and screen](https://drive.google.com/file/d/16TCBGSL0axG0_JFIBvc5FN2KkDy6XpmQ/view?usp=sharing)

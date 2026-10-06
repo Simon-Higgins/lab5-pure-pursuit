@@ -25,34 +25,41 @@ class PurePursuit(Node):
 
         self.declare_parameter('track', 'levine')
         self.track = self.get_parameter('track').value
+        
         #True if the csv was recorded driving the opposite way to the graded/leaderboard direction (set in spielberg_launch.py)
+        #Added because Simon did a reverse run on the track
         self.declare_parameter('reverse', False)
         self.reverse = self.get_parameter('reverse').value
+
         self.L = float(self.declare_parameter('lookahead', 1.0).value)  # lookahead distance in meters, set per track in the launch file
+        
         #Speeds in m/s, set per track in the launch file: full speed when steering gently, corner_speed when steering harder than slow_angle
         self.max_speed = float(self.declare_parameter('speed', 1.0).value)
         self.corner_speed = float(self.declare_parameter('corner_speed', 1.0).value)
         self.slow_angle = float(self.declare_parameter('slow_angle', 0.15).value)  # radians
+        
         #If the csv has a speed column, use_csv_speed drives at those speeds (times speed_scale) instead
+        #Helps to control the car around corners better
         self.use_csv_speed = bool(self.declare_parameter('use_csv_speed', False).value)
         self.speed_scale = float(self.declare_parameter('speed_scale', 1.0).value)
+        
         #Look further ahead the faster we go: L = lookahead + lookahead_gain * speed
         self.lookahead_gain = float(self.declare_parameter('lookahead_gain', 0.0).value)
         self.wheelbase = 0.33  # wheelbase of the car in meters (sim car: lf + lr = 0.33), tune this for real car
+        
         #Pose topic: the sim's ground truth by default; on the car use the particle filter (/pf/pose/odom)
         self.odom_topic = self.declare_parameter('odom_topic', '/ego_racecar/odom').value
+        
         #True for a closed lap (wraps end -> start); False for a one-way path (car stops at the end)
         self.loop = bool(self.declare_parameter('loop', True).value)
 
         package_dir = get_package_share_directory('pure_pursuit')
         
-        #Path to the csv, we may need to adjust this path based on where the file is located
+        #Path to the csv, adjust this path based on where the file is located
         if self.track == 'levine':
             self.csv_path = os.path.join(package_dir,'waypoints','levine.csv')
-
         elif self.track == 'spielberg':
             self.csv_path = os.path.join(package_dir,'waypoints','spielberg.csv')
-
         else:
             #any other track name loads waypoints/<track>.csv (e.g. 'raceday' on the real car)
             self.csv_path = os.path.join(package_dir,'waypoints',f'{self.track}.csv')
@@ -77,7 +84,7 @@ class PurePursuit(Node):
         self.drive_pub = self.create_publisher(AckermannDriveStamped, '/drive', 10)
 
         #Visualization for the video only. Off by default: the autograder only allows /drive,
-        #so these publishers are not even created unless visualize:=true
+        #so these publishers are not created unless visualize:=true
         self.visualize = bool(self.declare_parameter('visualize', False).value)
         if self.visualize:
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -94,6 +101,7 @@ class PurePursuit(Node):
     
     @staticmethod
     def make_loop(xy, spacing, close=True):
+        '''Create a looped path by keeping points at least `spacing` apart and optionally closing the loop.'''
         #Keep only points at least `spacing` apart (returns the row numbers kept)
         keep = [0]
         for i in range(1, len(xy)):
@@ -134,13 +142,13 @@ class PurePursuit(Node):
 
     def pose_callback(self, pose_msg):
         
-        #Car X Position
+        #Car X Position in meters
         x = pose_msg.pose.pose.position.x
     
-        #Car Y Position
+        #Car Y Position in meters
         y = pose_msg.pose.pose.position.y        
 
-        #Car Speed - we don't need this for now but I'm keeping it in just in case
+        #Car Speed in meters per second
         speed = pose_msg.twist.twist.linear.x
 
 
@@ -170,7 +178,7 @@ class PurePursuit(Node):
         nearest_L_index = ahead[local_l_index]
         nearest_L_point = waypoints[nearest_L_index]
 
-        #This quaternion is used to calculate yaw. It is only relevant to that, if you provide yaw directly we can delete this line
+        #This quaternion is used to calculate yaw. It is only relevant to that
         quaternion = np.array([pose_msg.pose.pose.orientation.x, 
                            pose_msg.pose.pose.orientation.y, 
                            pose_msg.pose.pose.orientation.z, 
@@ -193,13 +201,14 @@ class PurePursuit(Node):
         vectorized_distance = np.array([dx,dy])
 
 
-        #Apply a rotation to our distances to get the new x y coordinates of our goal point in the standard reference frame - review slides for more details on this 
+        #Apply a rotation to our distances to get the new x y coordinates of our goal point in the standard reference frame
+        # review slides for more details on this 
         rotated_distances = rotation_matrix @ vectorized_distance
 
         #Curvature
         curvature = (2 * rotated_distances[1]) / (L**2)
 
-        #Steering Angle - may need to tune the wheelbase as I'm not sure exactly how long our car is from axle to axle
+        #Steering Angle - may need to tune the wheelbase. Need to know how long our car is from axle to axle
         steering_angle = np.arctan(curvature * self.wheelbase)
 
         #Go fast when the path ahead is fairly straight, slow down for corners

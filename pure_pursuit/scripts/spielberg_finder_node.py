@@ -31,6 +31,7 @@ class SpielbergFinder(Node):
         speed = msg.twist.twist.linear.x
 
         if abs(speed) < 0.1:
+            # Skip recording waypoints if the car is nearly stationary
             return
 
         self.get_logger().info(f"x = {x}, y = {y}, speed = {speed}")

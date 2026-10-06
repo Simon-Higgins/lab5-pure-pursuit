@@ -27,6 +27,7 @@ class RacedayFinder(Node):
             10
         )
         self.speed = 0.0
+
     def speed_callback(self, msg):
         self.speed = msg.twist.twist.linear.x
 
@@ -37,6 +38,7 @@ class RacedayFinder(Node):
         speed = self.speed
 
         if abs(speed) < 0.1:
+            # Skip recording waypoints if the car is nearly stationary
             return
 
         self.get_logger().info(f"x = {x}, y = {y}")
